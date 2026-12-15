@@ -1,9 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 
-public class Maze
+/// <summary>
+/// Lưu trữ và kiểm tra dữ liệu của mê cung dạng lưới hai chiều.
+/// Ký hiệu: # là tường, . là ô trống, S là điểm bắt đầu, G là điểm đích.
+/// </summary>
+public sealed class Maze
 {
-    public char[,] Grid { get; }
+    private readonly char[,] _grid;
+
     public int Rows { get; }
     public int Cols { get; }
     public (int Row, int Col) Start { get; }
@@ -11,60 +16,102 @@ public class Maze
 
     public Maze(string[] lines)
     {
-        if (lines == null || lines.Length == 0)
-            throw new ArgumentException("Me cung khong duoc rong.");
+        if (lines == null)
+            throw new ArgumentNullException(nameof(lines), "Dữ liệu mê cung không được null.");
+
+        if (lines.Length == 0)
+            throw new ArgumentException("Mê cung không được rỗng.", nameof(lines));
+
+        if (lines[0] == null)
+            throw new ArgumentException("Dòng đầu tiên của mê cung không được null.", nameof(lines));
 
         Rows = lines.Length;
         Cols = lines[0].Length;
 
         if (Cols == 0)
-            throw new ArgumentException("Dong me cung khong duoc rong.");
+            throw new ArgumentException("Mỗi dòng mê cung phải có ít nhất một ký tự.", nameof(lines));
 
-        Grid = new char[Rows, Cols];
-        var starts = new List<(int, int)>();
-        var goals = new List<(int, int)>();
+        _grid = new char[Rows, Cols];
+        var starts = new List<(int Row, int Col)>();
+        var goals = new List<(int Row, int Col)>();
 
         for (int r = 0; r < Rows; r++)
         {
+            if (lines[r] == null)
+                throw new ArgumentException("Dòng mê cung không được null.", nameof(lines));
+
             if (lines[r].Length != Cols)
-                throw new ArgumentException("Cac dong me cung phai co cung do dai.");
+                throw new ArgumentException("Tất cả các dòng mê cung phải có cùng số cột.", nameof(lines));
 
             for (int c = 0; c < Cols; c++)
             {
                 char value = lines[r][c];
 
                 if (value != '#' && value != '.' && value != 'S' && value != 'G')
-                    throw new ArgumentException("Ky tu khong hop le trong me cung.");
+                {
+                    throw new ArgumentException(
+                        "Mê cung chứa ký tự không hợp lệ: '" + value + "'.",
+                        nameof(lines));
+                }
 
-                Grid[r, c] = value;
+                _grid[r, c] = value;
 
-                if (value == 'S') starts.Add((r, c));
-                if (value == 'G') goals.Add((r, c));
+                if (value == 'S')
+                    starts.Add((r, c));
+                else if (value == 'G')
+                    goals.Add((r, c));
             }
         }
 
-        if (starts.Count != 1 || goals.Count != 1)
-            throw new ArgumentException("Me cung phai co dung mot S va mot G.");
+        if (starts.Count != 1)
+            throw new ArgumentException("Mê cung phải có đúng một điểm bắt đầu S.", nameof(lines));
+
+        if (goals.Count != 1)
+            throw new ArgumentException("Mê cung phải có đúng một điểm đích G.", nameof(lines));
 
         Start = starts[0];
         Goal = goals[0];
     }
 
-    public bool IsWalkable(int row, int col)
+    /// <summary>Kiểm tra tọa độ có nằm trong phạm vi ma trận hay không.</summary>
+    public bool IsInside(int row, int col)
     {
-        return row >= 0 && row < Rows &&
-               col >= 0 && col < Cols &&
-               Grid[row, col] != '#';
+        return row >= 0 && row < Rows && col >= 0 && col < Cols;
     }
 
-    public void Print(List<(int Row, int Col)> path = null)
+    /// <summary>Kiểm tra một ô có thể đi qua hay không.</summary>
+    public bool IsWalkable(int row, int col)
     {
-        char[,] display = (char[,])Grid.Clone();
+        return IsInside(row, col) && _grid[row, col] != '#';
+    }
+
+    /// <summary>Lấy ký tự tại một ô; ném ngoại lệ nếu tọa độ nằm ngoài mê cung.</summary>
+    public char GetCell(int row, int col)
+    {
+        if (row < 0 || row >= Rows)
+            throw new ArgumentOutOfRangeException(nameof(row));
+
+        if (col < 0 || col >= Cols)
+            throw new ArgumentOutOfRangeException(nameof(col));
+
+        return _grid[row, col];
+    }
+
+    /// <summary>
+    /// In mê cung. Nếu truyền đường đi, các ô thuộc đường đi sẽ được hiển thị bằng '*'.
+    /// Dữ liệu gốc trong _grid không bị thay đổi.
+    /// </summary>
+    public void Print(IList<(int Row, int Col)> path = null)
+    {
+        char[,] display = (char[,])_grid.Clone();
 
         if (path != null)
         {
             foreach (var cell in path)
             {
+                if (!IsWalkable(cell.Row, cell.Col))
+                    continue;
+
                 if (cell != Start && cell != Goal)
                     display[cell.Row, cell.Col] = '*';
             }
@@ -74,6 +121,7 @@ public class Maze
         {
             for (int c = 0; c < Cols; c++)
                 Console.Write(display[r, c]);
+
             Console.WriteLine();
         }
     }
